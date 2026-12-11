@@ -12,7 +12,7 @@ A Next.js 16 portfolio built from the supplied 10-page portfolio brief. It inclu
 - Public Roblox metadata and counters where Roblox returns them: title, description, creator, icon, thumbnail, total visits, current players, favorites, votes, and like ratio.
 - Search, sorting, game comparison, and responsive layouts.
 - Add a Roblox game URL or community URL from the Manage dialog. Community URLs import their public experiences.
-- Optional PostgreSQL snapshots and Vercel Cron refreshes.
+- Optional PostgreSQL snapshots and Vercel Schedules refreshes.
 - Optional Open Cloud analytics for DAU, visits over time, and D1 retention when the API key has permission for that exact universe.
 - The source image assets from page 10 of the supplied PDF are in `public/assets/`.
 
@@ -28,7 +28,7 @@ The older portfolio sites mentioned in the brief could not be retrieved from thi
 | Big Cluck Studios | Roblox community | `https://www.roblox.com/communities/348801278/Big-Cluck-Studios#!/about` |
 | ILGames x Eggs | Roblox community | `https://www.roblox.com/communities/187288153/ILGames-x-Eggs#!/about` |
 
-The four community URLs are used to discover public games automatically. They are not treated as game URLs. Confirmed Discord invite URLs are included for Dovetail Studios and 1+ Speed Hub in the studio cards. The separate Experience page contains all twelve Discord communities supplied by the portfolio owner. Each card has its server invitation, role, and stated member count. Game details and CCU ranges are shown only where supplied. The confirmed Roblox destinations are attached separately where available; missing game links are not guessed. Prehistoric Farm and Gardening Odyssey both point to the supplied shared Roblox group URL, and the provided Prehistoric Farm icon is included in `public/assets/prehistoric-farm-icon.png`. Gardening Odyssey currently uses its text monogram until a dedicated icon is supplied.
+The four community URLs are used to discover public games automatically. They are not treated as game URLs. Confirmed Discord invite URLs are included for Dovetail Studios and 1+ Speed Hub in the studio cards. The separate Experience page contains all twelve Discord communities supplied by the portfolio owner. Each card has its server invitation, role, and stated member count. Game details and CCU ranges are shown only where supplied. The confirmed Roblox destinations are attached separately where available; missing game links are not guessed. Prehistoric Farm and Gardening Odyssey both point to the supplied shared Roblox group URL. Their supplied group artwork is included separately in `public/assets/prehistoric-farm-icon.png` and `public/assets/gardening-odyssey-icon.png`; both files are used as provided/cropped for their respective cards.
 
 ### Discord experience entries
 
@@ -79,11 +79,16 @@ The admin token is checked by server routes and is not embedded in the client bu
 
 ## Scheduled updates on Vercel
 
-The included `vercel.json` uses Vercel **Schedules** (the newer scheduling feature) to invoke `/api/cron/refresh` every six hours with a GET request. This replaces the legacy `crons` configuration that is restricted to once-daily runs on the Hobby plan. Vercel currently documents Hobby Schedules as supporting intervals as frequent as every 15 minutes, with a 15-minute jitter window. Schedules are in beta, and their limits may change.
+The included `vercel.json` uses Vercel **Schedules** (the newer scheduling feature) to invoke `/api/cron/refresh` on a nominal 90-minute cadence with GET requests. Cron expressions cannot express a repeating 90-minute interval in one five-field expression, so the project uses two staggered schedules targeting the same endpoint:
 
-Set `CRON_SECRET` in Vercel Environment Variables. Because this schedule uses an HTTP path target, Vercel sends `Authorization: Bearer <CRON_SECRET>` and the refresh route validates it before doing any work. Keep this secret private. No `@vercel/schedules` SDK is needed for this path-target setup.
+- `portfolio-refresh-a`: `0 */3 * * *` (00:00, 03:00, 06:00, and so on, UTC).
+- `portfolio-refresh-b`: `30 1,4,7,10,13,16,19,22 * * *` (01:30, 04:30, 07:30, and so on, UTC).
 
-The refresh route rediscovers public experiences from the configured groups and standalone Home Alone place, refreshes known games, and stores snapshots. The included schedule runs every six hours (UTC), with Vercel's 15-minute Hobby jitter window. Deploy with PostgreSQL configured before relying on scheduled history. After deployment, check the Schedules page in your Vercel project to confirm the `portfolio-refresh` schedule is registered and active.
+Together, the two schedules create 16 nominal refreshes per day, spaced 90 minutes apart, including across midnight. Hobby schedules have a 15-minute jitter window, so runs are not guaranteed to occur at the exact scheduled minute or at precisely 90-minute intervals. The 90-minute cadence is therefore approximate. On a 30-day month, this setup uses about 480 scheduled runs, assuming every scheduled run is dispatched and there are no additional schedule runs in the same Vercel team. Hobby currently allows 5,000 schedule runs per billing period; schedules are in beta and Vercel may change these limits.
+
+Set `CRON_SECRET` in Vercel Environment Variables. Because these schedules use HTTP path targets, Vercel authorizes the scheduled requests using `Authorization: Bearer <CRON_SECRET>` and the refresh route validates it before doing any work. Keep this secret private. No `@vercel/schedules` SDK is needed for this path-target setup.
+
+The refresh route rediscovers public experiences from the configured groups and standalone Home Alone place, refreshes known games, and stores snapshots. Both schedules use UTC. Deploy with PostgreSQL configured before relying on scheduled history. After deployment, check the Schedules page in your Vercel project to confirm both `portfolio-refresh-a` and `portfolio-refresh-b` are registered and active. If either appears duplicated from an earlier deployment, disable or remove the obsolete schedule in the Vercel dashboard.
 
 ## Roblox Open Cloud analytics
 
