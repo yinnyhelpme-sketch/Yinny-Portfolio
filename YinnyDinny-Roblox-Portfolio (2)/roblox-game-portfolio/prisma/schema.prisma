@@ -1,0 +1,64 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Game {
+  id             String       @id @default(cuid())
+  universeId     String       @unique
+  placeId        String
+  name           String
+  description    String       @default("")
+  creatorName    String?
+  creatorType    String?
+  sourceGroupId  String?
+  sourceGroupName String?
+  robloxUrl      String
+  iconUrl        String?
+  thumbnailUrl   String?
+  createdOnRoblox DateTime?
+  updatedOnRoblox DateTime?
+  visits         BigInt?
+  playing        Int?
+  favorites      Int?
+  upVotes        Int?
+  downVotes      Int?
+  lastFetchedAt  DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  snapshots      Snapshot[]
+  metricPoints   MetricPoint[]
+
+  @@index([sourceGroupId])
+}
+
+model Snapshot {
+  id        String   @id @default(cuid())
+  gameId    String
+  recordedAt DateTime @default(now())
+  visits    BigInt?
+  playing   Int?
+  favorites Int?
+  upVotes   Int?
+  downVotes Int?
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@index([gameId, recordedAt])
+}
+
+model MetricPoint {
+  id        String   @id @default(cuid())
+  gameId    String
+  metric    String
+  time      DateTime
+  value     Float
+  breakdown String   @default("[]")
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, metric, time, breakdown])
+  @@index([gameId, metric, time])
+}
