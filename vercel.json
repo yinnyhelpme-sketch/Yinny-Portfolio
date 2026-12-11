@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "portfolio-refresh": {
+      "schedule": "0 */6 * * *",
+      "path": "/api/cron/refresh",
+      "requestMethod": "GET"
+    }
+  }
+}
